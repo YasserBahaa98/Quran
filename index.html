@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>القرآن الكريم</title>
+<style>
+  :root { --bg:#0f3d2e; --card:#14513d; --gold:#f2c94c; --text:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+         font-family:"Segoe UI",Tahoma,Arial,sans-serif; display:flex; flex-direction:column;
+         align-items:center; padding:24px 16px; gap:20px; }
+  h1 { margin:0; font-size:2rem; color:var(--gold); }
+  #title { font-size:2.4rem; font-weight:bold; text-align:center; margin:10px 0; }
+  #play { width:min(60vw,240px); aspect-ratio:1; border-radius:50%; border:0; background:var(--gold);
+          color:var(--bg); font-size:5rem; cursor:pointer; }
+  #play:active { transform:scale(.96); }
+  .row { display:flex; gap:16px; width:100%; max-width:420px; }
+  .row button { flex:1; padding:20px 0; font-size:1.5rem; border:0; border-radius:16px;
+                background:var(--card); color:var(--text); cursor:pointer; }
+  input[type=range] { width:100%; max-width:420px; height:40px; accent-color:var(--gold); direction:ltr; }
+  #time { font-size:1.4rem; direction:ltr; }
+  #list { width:100%; max-width:420px; display:flex; flex-direction:column; gap:10px; }
+  #list button { padding:18px; font-size:1.5rem; border:2px solid transparent; border-radius:16px;
+                 background:var(--card); color:var(--text); cursor:pointer; text-align:right; }
+  #list button.on { border-color:var(--gold); }
+</style>
+</head>
+<body>
+<h1>القرآن الكريم</h1>
+<div id="title"></div>
+<button id="play" aria-label="تشغيل / إيقاف">▶</button>
+<input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="الموضع">
+<div id="time">0:00 / 0:00</div>
+<div class="row">
+  <button id="back">⏪ ١٠ ثوانٍ</button>
+  <button id="fwd">١٠ ثوانٍ ⏩</button>
+</div>
+<div id="list"></div>
+<audio id="a" preload="metadata"></audio>
+
+<script>
+// To add a recitation: upload the mp3 to the "audio" release, add a line here.
+const BASE = "https://github.com/YasserBahaa98/Quran/releases/download/audio/";
+const TRACKS = [
+  { title: "سورة البقرة", file: "baqarah.mp3" },
+];
+
+const $ = id => document.getElementById(id);
+const a = $("a"), play = $("play"), seek = $("seek");
+let cur = 0;
+
+const fmt = s => { s = Math.floor(s || 0); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+const save = () => { try { localStorage.setItem("pos", JSON.stringify({ i: cur, t: a.currentTime })); } catch(e){} };
+
+function load(i, t = 0, autoplay = false) {
+  cur = i;
+  a.src = BASE + TRACKS[i].file;
+  a.currentTime = t;
+  $("title").textContent = TRACKS[i].title;
+  [...$("list").children].forEach((b, j) => b.classList.toggle("on", j === i));
+  if ("mediaSession" in navigator)
+    navigator.mediaSession.metadata = new MediaMetadata({ title: TRACKS[i].title, artist: "القرآن الكريم" });
+  if (autoplay) a.play();
+}
+
+TRACKS.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.textContent = t.title;
+  b.onclick = () => load(i, 0, true);
+  $("list").append(b);
+});
+if (TRACKS.length < 2) $("list").style.display = "none";
+
+play.onclick = () => a.paused ? a.play() : a.pause();
+$("back").onclick = () => a.currentTime = Math.max(0, a.currentTime - 10);
+$("fwd").onclick = () => a.currentTime = Math.min(a.duration || 0, a.currentTime + 10);
+seek.oninput = () => a.currentTime = seek.value;
+
+a.onplay = () => play.textContent = "⏸";
+a.onpause = () => { play.textContent = "▶"; save(); };
+a.onloadedmetadata = () => { seek.max = a.duration; };
+a.ontimeupdate = () => {
+  seek.value = a.currentTime;
+  $("time").textContent = fmt(a.currentTime) + " / " + fmt(a.duration);
+  if (Math.floor(a.currentTime) % 5 === 0) save();
+};
+a.onended = () => { if (cur + 1 < TRACKS.length) load(cur + 1, 0, true); };
+
+// Lock-screen / notification controls, so it keeps working with the phone asleep.
+if ("mediaSession" in navigator) {
+  const m = navigator.mediaSession;
+  m.setActionHandler("play", () => a.play());
+  m.setActionHandler("pause", () => a.pause());
+  m.setActionHandler("seekbackward", () => a.currentTime -= 10);
+  m.setActionHandler("seekforward", () => a.currentTime += 10);
+  m.setActionHandler("nexttrack", TRACKS.length > 1 ? () => load((cur + 1) % TRACKS.length, 0, true) : null);
+}
+
+// Resume where they stopped last time.
+let s = {}; try { s = JSON.parse(localStorage.getItem("pos")) || {}; } catch(e){}
+load(s.i < TRACKS.length ? s.i || 0 : 0, s.t || 0);
+</script>
+</body>
+</html>
