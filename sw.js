@@ -1,5 +1,5 @@
-const SHELL = "shell-v1";   // page files; the "audio" cache is filled by the Save button and never auto-deleted
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const SHELL = "shell-v2";   // page files; the "audio" cache is filled by the Save button and never auto-deleted
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
