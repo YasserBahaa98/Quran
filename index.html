@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>القرآن الكريم</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f3d2e">
 <style>
   :root { --bg:#0f3d2e; --card:#14513d; --gold:#f2c94c; --text:#fff; }
   * { box-sizing:border-box; }
@@ -20,6 +24,9 @@
                 background:var(--card); color:var(--text); cursor:pointer; }
   input[type=range] { width:100%; max-width:420px; height:40px; accent-color:var(--gold); direction:ltr; }
   #time { font-size:1.4rem; direction:ltr; }
+  #save { width:100%; max-width:420px; padding:18px; font-size:1.4rem; border:2px dashed var(--gold);
+          border-radius:16px; background:none; color:var(--gold); cursor:pointer; }
+  #save:disabled { border-style:solid; cursor:default; }
   #list { width:100%; max-width:420px; display:flex; flex-direction:column; gap:10px; }
   #list button { padding:18px; font-size:1.5rem; border:2px solid transparent; border-radius:16px;
                  background:var(--card); color:var(--text); cursor:pointer; text-align:right; }
@@ -36,12 +43,13 @@
   <button id="back">⏪ ١٠ ثوانٍ</button>
   <button id="fwd">١٠ ثوانٍ ⏩</button>
 </div>
+<button id="save">⬇ حفظ للاستماع بدون إنترنت</button>
 <div id="list"></div>
 <audio id="a" preload="metadata"></audio>
 
 <script>
-// To add a recitation: upload the mp3 to the "audio" release, add a line here.
-const BASE = "https://github.com/YasserBahaa98/Quran/releases/download/audio/";
+// To add a recitation: put the (compressed) mp3 in this folder, add a line here.
+const BASE = "";
 const TRACKS = [
   { title: "سورة البقرة", file: "baqarah.mp3" },
 ];
@@ -61,8 +69,37 @@ function load(i, t = 0, autoplay = false) {
   [...$("list").children].forEach((b, j) => b.classList.toggle("on", j === i));
   if ("mediaSession" in navigator)
     navigator.mediaSession.metadata = new MediaMetadata({ title: TRACKS[i].title, artist: "القرآن الكريم" });
+  showSaved();
   if (autoplay) a.play();
 }
+
+// Offline: copy the current mp3 into the "audio" cache; sw.js serves it from there.
+const saveBtn = $("save");
+async function showSaved() {
+  try {
+    const ok = await caches.match(new URL(TRACKS[cur].file, location.href).href, { cacheName: "audio" });
+    saveBtn.disabled = !!ok;
+    saveBtn.textContent = ok ? "✓ محفوظ — يعمل بدون إنترنت" : "⬇ حفظ للاستماع بدون إنترنت";
+  } catch (e) { saveBtn.style.display = "none"; }
+}
+saveBtn.onclick = async () => {
+  const url = new URL(TRACKS[cur].file, location.href).href;
+  saveBtn.disabled = true;
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    const res = await fetch(url), total = +res.headers.get("content-length") || 0, parts = [];
+    const rd = res.body.getReader();
+    for (let got = 0;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      if (total) saveBtn.textContent = "جارٍ الحفظ… " + Math.round(got / total * 100) + "%";
+    }
+    await (await caches.open("audio")).put(url, new Response(new Blob(parts), { headers: { "Content-Type": "audio/mpeg" } }));
+  } catch (e) { saveBtn.textContent = "تعذّر الحفظ — حاول مرة أخرى"; saveBtn.disabled = false; return; }
+  showSaved();
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 
 TRACKS.forEach((t, i) => {
   const b = document.createElement("button");
