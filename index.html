@@ -43,6 +43,7 @@
   <button id="back">⏪ ١٠ ثوانٍ</button>
   <button id="fwd">١٠ ثوانٍ ⏩</button>
 </div>
+<div class="row"><button id="restart">⏮ من البداية</button></div>
 <button id="save">⬇ حفظ للاستماع بدون إنترنت</button>
 <div id="list"></div>
 <audio id="a" preload="metadata"></audio>
@@ -112,6 +113,7 @@ if (TRACKS.length < 2) $("list").style.display = "none";
 play.onclick = () => a.paused ? a.play() : a.pause();
 $("back").onclick = () => a.currentTime = Math.max(0, a.currentTime - 10);
 $("fwd").onclick = () => a.currentTime = Math.min(a.duration || 0, a.currentTime + 10);
+$("restart").onclick = () => { a.currentTime = 0; a.play(); };
 seek.oninput = () => a.currentTime = seek.value;
 
 a.onplay = () => play.textContent = "⏸";
