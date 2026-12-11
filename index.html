@@ -70,7 +70,7 @@ function load(i, t = 0, autoplay = false) {
   $("title").textContent = TRACKS[i].title;
   [...$("list").children].forEach((b, j) => b.classList.toggle("on", j === i));
   if ("mediaSession" in navigator)
-    navigator.mediaSession.metadata = new MediaMetadata({ title: TRACKS[i].title, artist: "القرآن الكريم" });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: TRACKS[i].title, artist: "القرآن الكريم", artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
   showSaved();
   if (autoplay) a.play();
 }
@@ -117,8 +117,9 @@ $("fwd").onclick = () => a.currentTime = Math.min(a.duration || 0, a.currentTime
 $("restart").onclick = () => { a.currentTime = 0; a.play(); };
 seek.oninput = () => a.currentTime = seek.value;
 
-a.onplay = () => play.textContent = "⏸";
-a.onpause = () => { play.textContent = "▶"; save(); };
+const state = s => { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = s; };
+a.onplay = () => { play.textContent = "⏸"; state("playing"); };
+a.onpause = () => { play.textContent = "▶"; state("paused"); save(); };
 a.onloadedmetadata = () => { seek.max = a.duration; };
 a.ontimeupdate = () => {
   seek.value = a.currentTime;
